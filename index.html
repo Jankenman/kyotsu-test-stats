@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="大学入学共通テスト（2024〜2026年度・本試験）の科目別データから、得点に応じた偏差値・上位比率・推定順位・5点刻み得点分布・設問別正答率を確認できる静的Webアプリです。">
+  <title>共通テスト 偏差値・分布ナビ</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-inner">
+        <div>
+          <h1 class="app-title">共通テスト 偏差値・分布ナビ</h1>
+          <p class="app-subtitle" id="header-subtitle">本試験 科目別データ（2024〜2026年度）</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- 入力・選択カード -->
+      <section class="card control-card" aria-label="年度・科目・得点の選択">
+        <div class="year-tabs" id="year-tabs" role="tablist" aria-label="試験年度"></div>
+
+        <div class="field-group">
+          <label class="field-label" for="subject-select">科目</label>
+          <div class="select-wrapper">
+            <select id="subject-select" class="subject-select"></select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="score-label-row">
+            <label class="field-label" for="score-input">得点</label>
+            <div class="score-meta-actions">
+              <span class="max-score-badge" id="max-score-label">/ 100点</span>
+              <button type="button" class="text-btn" id="avg-btn" title="平均点（四捨五入）を入力">平均点</button>
+              <button type="button" class="text-btn" id="clear-btn">クリア</button>
+            </div>
+          </div>
+
+          <div class="score-input-row">
+            <button type="button" class="step-btn" id="step-down" aria-label="1点下げる">−1</button>
+            <input
+              type="number"
+              id="score-input"
+              class="score-input"
+              inputmode="numeric"
+              min="0"
+              max="100"
+              step="1"
+              placeholder="例: 65"
+              aria-describedby="score-hint"
+            >
+            <button type="button" class="step-btn" id="step-up" aria-label="1点上げる">＋1</button>
+          </div>
+
+          <div class="slider-wrap">
+            <input
+              type="range"
+              id="score-slider"
+              class="score-slider"
+              min="0"
+              max="100"
+              step="1"
+              value="0"
+              aria-label="得点スライダー"
+            >
+            <div class="slider-ticks">
+              <span>0</span>
+              <span id="slider-mid">50</span>
+              <span id="slider-max">100</span>
+            </div>
+          </div>
+          <p class="field-hint" id="score-hint"></p>
+        </div>
+      </section>
+
+      <!-- 読み込み・エラー -->
+      <div class="status-banner" id="status-banner" hidden></div>
+
+      <!-- 結果サマリー -->
+      <section class="card result-card" id="result-card" aria-label="偏差値と順位の結果">
+        <div class="result-hero">
+          <div class="hero-main">
+            <span class="hero-label">偏差値</span>
+            <div class="hero-value-row">
+              <strong class="hero-value" id="metric-deviation">—</strong>
+            </div>
+          </div>
+          <div class="hero-side">
+            <div class="hero-sub-item">
+              <span class="sub-label">得点率</span>
+              <strong class="sub-value" id="metric-score-rate">—</strong>
+            </div>
+            <div class="hero-sub-item">
+              <span class="sub-label">平均との差</span>
+              <strong class="sub-value" id="metric-diff">—</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-tile">
+            <span class="tile-label">上位比率（同点含む）</span>
+            <strong class="tile-value" id="metric-top-pct">—</strong>
+            <span class="tile-note" id="metric-top-note">得点を入力すると算出</span>
+          </div>
+          <div class="metric-tile">
+            <span class="tile-label">推定順位</span>
+            <strong class="tile-value" id="metric-rank">—</strong>
+            <span class="tile-note" id="metric-rank-note">—</span>
+          </div>
+          <div class="metric-tile">
+            <span class="tile-label">9段階評価</span>
+            <strong class="tile-value" id="metric-stage">—</strong>
+            <div class="stage-mini-bar" id="stage-mini-bar" aria-hidden="true"></div>
+          </div>
+          <div class="metric-tile">
+            <span class="tile-label">5分値の位置</span>
+            <strong class="tile-value tile-value-sm" id="metric-quintile">—</strong>
+            <span class="tile-note" id="metric-quintile-note">—</span>
+          </div>
+        </div>
+
+        <div class="summary-stats" id="summary-stats">
+          <div class="stat-pill"><span class="stat-k">平均点</span><strong class="stat-v" id="stat-mean">—</strong></div>
+          <div class="stat-pill"><span class="stat-k">標準偏差</span><strong class="stat-v" id="stat-sd">—</strong></div>
+          <div class="stat-pill"><span class="stat-k">受験者数</span><strong class="stat-v" id="stat-count">—</strong></div>
+          <div class="stat-pill"><span class="stat-k">最高 / 最低</span><strong class="stat-v" id="stat-range">—</strong></div>
+        </div>
+      </section>
+
+      <!-- 得点分布カード -->
+      <section class="card chart-card" aria-label="得点分布（5点刻み）">
+        <div class="section-head">
+          <h2 class="section-title">得点分布（5点刻み）</h2>
+          <div class="chart-legend">
+            <span class="legend-item"><i class="swatch swatch-user"></i>あなた</span>
+            <span class="legend-item"><i class="swatch swatch-mean"></i>平均</span>
+            <span class="legend-item"><i class="swatch swatch-q"></i>F1〜F4</span>
+          </div>
+        </div>
+
+        <div class="bin-inspector" id="bin-inspector" aria-live="polite">
+          棒をタップ（またはホバー）すると得点帯の人数・比率を表示します
+        </div>
+
+        <div class="chart-container" id="chart-container"></div>
+
+        <details class="details-panel" id="reference-details">
+          <summary>5分値（F1〜F4）・9段階評価の得点範囲を見る</summary>
+          <div class="details-body">
+            <div class="quintile-strip" id="quintile-strip"></div>
+            <div class="table-scroll">
+              <table class="data-table" id="stage-table">
+                <thead>
+                  <tr>
+                    <th>段階</th>
+                    <th>得点範囲</th>
+                    <th class="num">人数</th>
+                    <th class="num">比率</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- 設問別正答率カード -->
+      <section class="card questions-card" aria-label="設問別正答率">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">設問別正答率</h2>
+            <p class="section-sub" id="questions-summary">科目全体の平均正答率：—</p>
+          </div>
+        </div>
+
+        <div class="sort-tabs" id="sort-tabs" role="tablist" aria-label="設問の並べ替え">
+          <button type="button" class="sort-btn is-active" data-sort="section" role="tab" aria-selected="true">大問順</button>
+          <button type="button" class="sort-btn" data-sort="asc" role="tab" aria-selected="false">正答率が低い順</button>
+          <button type="button" class="sort-btn" data-sort="desc" role="tab" aria-selected="false">正答率が高い順</button>
+        </div>
+
+        <div class="accuracy-legend">
+          <span class="acc-chip acc-high">70%以上</span>
+          <span class="acc-chip acc-mid">40〜69%</span>
+          <span class="acc-chip acc-low">40%未満</span>
+        </div>
+
+        <div id="questions-body" class="questions-body"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>偏差値 = 50 + 10 × (得点 − 平均点) ÷ 標準偏差（公表値を使用）。</p>
+      <p>上位比率・推定順位は1点刻みの人数分布から「自分以上の得点者数（同点含む）」で算出しています。</p>
+      <p>データ出典：大学入試センター公表 本試験 成績分布図・設問別得点率及び正答率（旧課程・英語以外の外国語・100点合算科目を除く）。</p>
+    </footer>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
